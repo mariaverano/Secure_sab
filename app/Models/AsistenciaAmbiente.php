@@ -11,6 +11,17 @@ class AsistenciaAmbiente extends Model
 
     protected $table = 'asistencia_ambiente';
     protected $primaryKey = 'id_asistencia_ambiente';
+    
+    // ✅ AGREGAR ESTA PROPIEDAD FILLABLE
+    protected $fillable = [
+        'id_usuario',
+        'id_instructor',
+        'id_competencia', 
+        'fecha',
+        'estado_asistencia'
+    ];
+
+    public $timestamps = false; // ✅ Agregar si no tiene timestamps
 
     /**
      * Define la relación con la tabla 'usuarios'
@@ -39,4 +50,3 @@ class AsistenciaAmbiente extends Model
         return $this->belongsTo(Competencia::class, 'id_competencia');
     }
 }
-

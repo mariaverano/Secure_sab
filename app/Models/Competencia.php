@@ -10,24 +10,34 @@ class Competencia extends Model
     use HasFactory;
 
     protected $primaryKey = 'id_competencia';
-    protected $table = 'competencia';
+    protected $table = 'competencia'; // ← Tabla CORRECTA: 'competencia'
     public $timestamps = false;
 
+    protected $fillable = [
+        'nombre_competencia', 'descripcion', 'id_programa' // ← Campos CORRECTOS de competencia
+    ];
+
     /**
-     * Define la relación de uno a uno inversa con el modelo Programa.
-     * Una Competencia pertenece a un Programa.
+     * Relación: Una Competencia pertenece a un Programa
      */
     public function programa()
     {
-        return $this->belongsTo(Programa::class, 'id_programa');
+        return $this->belongsTo(Programa::class, 'id_programa', 'id_programa');
     }
 
     /**
-     * Define la relación de uno a muchos con el modelo ResultadoAprendizaje.
-     * Una Competencia puede tener muchos Resultados de Aprendizaje.
+     * Relación: Una Competencia tiene muchos Resultados de Aprendizaje
      */
     public function resultadosAprendizaje()
     {
-        return $this->hasMany(ResultadoAprendizaje::class, 'id_competencia');
+        return $this->hasMany(ResultadoAprendizaje::class, 'id_competencia', 'id_competencia');
+    }
+
+    /**
+     * Relación: Una Competencia tiene muchas Asistencias
+     */
+    public function asistencias()
+    {
+        return $this->hasMany(AsistenciaAmbiente::class, 'id_competencia', 'id_competencia');
     }
 }

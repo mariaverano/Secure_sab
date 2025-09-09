@@ -8,6 +8,10 @@
   <!-- Filtros -->
   <div class="filtros-fichas" id="filtros-fichas">
     <form method="GET" action="{{ route('instructor.gestionarAsistencias') }}">
+      @if($fichaSeleccionada)
+        <input type="hidden" name="ficha_id" value="{{ $fichaSeleccionada }}">
+      @endif
+      
       <div class="input-group">
         <label for="input-ficha">Ficha:</label>
         <input 
@@ -34,21 +38,98 @@
       </div>
 
       <button type="submit" class="btn btn-buscar">Buscar</button>
-      <button type="button" onclick="window.location='{{ route('instructor.gestionarAsistencias') }}'" 
-              class="btn btn-limpiar">Limpiar</button>
+      <a href="{{ route('instructor.gestionarAsistencias') }}" class="btn btn-limpiar">Limpiar</a>
     </form>
   </div>
 
-  <!-- Grid de Fichas -->
-  <div class="fichas-grid" id="fichas-grid">
+  <!-- Mostrar tabla SI hay ficha seleccionada -->
+  @if($fichaSeleccionada && $fichaActual)
+    <div class="tabla-container" id="tabla-container">
+      <h3>Asistencia para Ficha {{ $fichaActual->numeroFicha }}</h3>
+      
+      <div class="filtros-tabla">
+        <form method="GET" action="{{ route('instructor.gestionarAsistencias') }}">
+          <input type="hidden" name="ficha_id" value="{{ $fichaSeleccionada }}">
+          <input type="hidden" name="ficha" value="{{ $fichaFilter }}">
+          <input type="hidden" name="jornada" value="{{ $jornadaFilter }}">
+          
+          <div class="input-group">
+            <label for="fecha-asistencia">Fecha de asistencia:</label>
+            <input type="date" id="fecha-asistencia" name="fecha_asistencia" 
+                   class="input-estilizado" value="{{ request('fecha_asistencia', date('Y-m-d')) }}">
+          </div>
+          
+          <button type="submit" class="btn btn-buscar">Actualizar fecha</button>
+        </form>
+      </div>
+      
+      <form method="POST" action="{{ route('instructor.guardarAsistencias') }}">
+        @csrf
+        <input type="hidden" name="ficha_id" value="{{ $fichaSeleccionada }}">
+        <input type="hidden" name="fecha_asistencia" value="{{ request('fecha_asistencia', date('Y-m-d')) }}">
+        
+        <table class="tabla-asistencia">
+          <thead>
+            <tr>
+              <th>Documento</th>
+              <th>Nombre</th>
+              <th>Correo</th>
+              <th>Asistencia</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach($aprendices as $aprendiz)
+            <tr>
+              <td>{{ $aprendiz->cedula }}</td>
+              <td>{{ $aprendiz->nombre }} {{ $aprendiz->apellido }}</td>
+              <td>{{ $aprendiz->correo }}</td>
+              <td>
+                <select name="asistencia[{{ $aprendiz->id_usuario }}]" class="estado-asistencia">
+                  <option value="Asistio" {{ ($asistenciasExistentes[$aprendiz->id_usuario] ?? '') == 'Asistio' ? 'selected' : '' }}>Asistió</option>
+                  <option value="Inasistio" {{ ($asistenciasExistentes[$aprendiz->id_usuario] ?? '') == 'Inasistio' ? 'selected' : '' }}>Inasistió</option>
+                  <option value="Justificado" {{ ($asistenciasExistentes[$aprendiz->id_usuario] ?? '') == 'Justificado' ? 'selected' : '' }}>Justificado</option>
+                </select>
+              </td>
+              <td>
+                <a href="{{ route('instructor.justificarAprendiz', $aprendiz->id_usuario) }}" 
+                   class="btn-accion">
+                  Justificar
+                </a>
+              </td>
+            </tr>
+            @endforeach
+          </tbody>
+        </table>
+        
+        <div class="acciones-tabla">
+          <button type="submit" class="btn-guardar">Guardar cambios</button>
+          <a href="{{ route('instructor.gestionarAsistencias', [
+              'ficha' => $fichaFilter,
+              'jornada' => $jornadaFilter
+          ]) }}" class="btn-volver">Volver a fichas</a>
+        </div>
+      </form>
+    </div>
+  @endif
+
+  <!-- Grid de Fichas (oculto si hay tabla visible) -->
+  <div class="fichas-grid" id="fichas-grid" 
+       style="{{ $fichaSeleccionada ? 'display: none;' : 'display: grid;' }}">
+    
     @foreach($fichas as $ficha)
-      <div class="ficha-card {{ $loop->iteration % 3 == 0 ? 'verde-oscuro' : ($loop->iteration % 2 == 0 ? 'verde-medio' : 'verde-claro') }}"
-           onclick="cargarAprendices({{ $ficha->id_ficha }}, '{{ $ficha->numeroFicha }}')">
+      <div class="ficha-card {{ $loop->iteration % 3 == 0 ? 'verde-oscuro' : ($loop->iteration % 2 == 0 ? 'verde-medio' : 'verde-claro') }}">
         <div class="ficha-content">
           <h3>Ficha {{ $ficha->numeroFicha }}</h3>
           <p><strong>Programa:</strong> {{ $ficha->programa->nombre_programa }}</p>
           <p><strong>Aprendices:</strong> {{ $ficha->aprendices->count() }}</p>
           <p><strong>Jornada:</strong> {{ $ficha->jornada->nombre_jornada }}</p>
+          
+          <!-- Form para seleccionar ficha -->
+          <form method="GET" action="{{ route('instructor.asistenciaFicha', $ficha->id_ficha) }}">
+    <input type="hidden" name="fecha" value="{{ date('Y-m-d') }}">
+    <button type="submit" class="btn-seleccionar">Seleccionar Ficha</button>
+</form>
         </div>
       </div>
     @endforeach
@@ -59,100 +140,6 @@
       </div>
     @endif
   </div>
-
-  <!-- Tabla de Asistencia (oculta inicialmente) -->
-  <div class="tabla-container" id="tabla-container" style="display: none;">
-    <h3>Asistencia para Ficha <span id="ficha-seleccionada"></span></h3>
-    
-    <div class="filtros-tabla">
-      <div class="input-group">
-        <label for="fecha-asistencia">Fecha de asistencia:</label>
-        <input type="date" id="fecha-asistencia" class="input-estilizado" value="{{ date('Y-m-d') }}">
-      </div>
-      <div class="input-group">
-        <label for="filtro-nombre">Buscar aprendiz:</label>
-        <input type="text" id="filtro-nombre" placeholder="Nombre o documento" onkeyup="filtrarAprendices()">
-      </div>
-    </div>
-    
-    <table class="tabla-asistencia">
-      <thead>
-        <tr>
-          <th>Documento</th>
-          <th>Nombre</th>
-          <th>Correo</th>
-          <th>Asistencia</th>
-          <th>Acciones</th>
-        </tr>
-      </thead>
-      <tbody id="tabla-body">
-        <!-- Filas se generarán dinámicamente -->
-      </tbody>
-    </table>
-    
-    <div class="acciones-tabla">
-      <button id="btn-guardar" class="btn-guardar">Guardar cambios</button>
-      <button class="btn-volver" id="btn-volver" onclick="volverAFichas()">Volver a fichas</button>
-    </div>
-  </div>
 </section>
-
-<script>
-function cargarAprendices(idFicha, numeroFicha) {
-    // Mostrar loading
-    $('#tabla-body').html('<tr><td colspan="5" class="text-center">Cargando aprendices...</td></tr>');
-    $('#tabla-container').show();
-    $('#fichas-grid').hide();
-    $('#filtros-fichas').hide();
-    $('#ficha-seleccionada').text(numeroFicha);
-
-    // AJAX para cargar aprendices
-    $.ajax({
-        url: "{{ route('instructor.obtenerAprendices', '') }}/" + idFicha,
-        type: 'GET',
-        success: function(response) {
-            let html = '';
-            response.aprendices.forEach(aprendiz => {
-                html += `
-                <tr>
-                    <td>${aprendiz.cedula}</td>
-                    <td>${aprendiz.nombre} ${aprendiz.apellido}</td>
-                    <td>${aprendiz.correo}</td>
-                    <td>
-                        <select class="estado-asistencia" data-aprendiz="${aprendiz.id_usuario}">
-                            <option value="Asistio">Asistió</option>
-                            <option value="Inasistio">Inasistió</option>
-                            <option value="Justificado">Justificado</option>
-                        </select>
-                    </td>
-                    <td>
-                        <button class="btn-accion" onclick="justificarAprendiz(${aprendiz.id_usuario})">
-                            Justificar
-                        </button>
-                    </td>
-                </tr>`;
-            });
-            $('#tabla-body').html(html);
-        },
-        error: function() {
-            $('#tabla-body').html('<tr><td colspan="5" class="text-center error">Error al cargar aprendices</td></tr>');
-        }
-    });
-}
-
-function volverAFichas() {
-    $('#tabla-container').hide();
-    $('#fichas-grid').show();
-    $('#filtros-fichas').show();
-}
-
-function filtrarAprendices() {
-    // Lógica de filtrado
-}
-
-function justificarAprendiz(idAprendiz) {
-    // Lógica para justificar
-}
-</script>
 
 @endsection
